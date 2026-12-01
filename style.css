@@ -140,12 +140,8 @@ h2 {
 .illuminate .w { opacity: .14; transition: opacity .35s linear, text-shadow .35s linear; }
 .illuminate .w.lit { opacity: 1; text-shadow: 0 0 30px rgba(196, 139, 255, .35); }
 
-.about-body { display: grid; gap: 48px; grid-template-columns: minmax(0, 36rem) auto; align-items: end; justify-content: space-between; }
+.about-body { max-width: 36rem; }
 .about-body p { margin: 0; font-size: 1.125rem; color: var(--bone-dim); }
-.quote {
-  font-family: var(--serif); font-style: italic; font-size: clamp(1.75rem, 3vw, 2.5rem) !important;
-  color: var(--bone) !important; line-height: 1.1;
-}
 
 /* ---------- Contact ---------- */
 
@@ -172,7 +168,6 @@ footer nav { display: flex; gap: 28px; flex-wrap: wrap; }
 
 @media (max-width: 640px) {
   .nav nav { gap: 18px; }
-  .about-body { grid-template-columns: 1fr; }
   section { padding: 88px 0; }
   .scroll-cue { display: none; }
   footer { flex-direction: column; align-items: flex-start; }
