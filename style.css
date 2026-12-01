@@ -118,6 +118,7 @@ section { position: relative; padding: 120px 0; }
 /* ---------- Hero ---------- */
 
 #hero {
+  cursor: crosshair; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   min-height: 100vh; min-height: 100svh;
   display: flex; flex-direction: column; justify-content: flex-end;
   padding: 120px 0 64px;

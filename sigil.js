@@ -1,5 +1,5 @@
 // Footer sigil, made of bits. A low-resolution bit field that dissolves between
-// flame, bird, glimmering light and star. Shapes are sampled into coverage masks,
+// four abstract sigils. Glyphs are sampled into coverage masks,
 // then ordered-dithered, scrambled and split into prismatic RGB fringes every frame.
 (() => {
   const canvas = document.querySelector('.sigil');
@@ -30,42 +30,46 @@
     return out;
   };
 
-  const flame = mask((x) => {
-    x.fill(new Path2D('M50 6 C60 24 80 36 77 61 C75 83 63 95 50 95 C37 95 24 83 23 63 C22 49 31 41 35 29 C39 41 43 46 48 48 C45 32 49 19 50 6 Z'));
-    x.globalCompositeOperation = 'destination-out';
-    x.fill(new Path2D('M50 52 C56 62 62 70 60 80 C58 88 54 91 50 91 C46 91 42 88 41 81 C40 72 46 64 50 52 Z'));
+  // Sigils: abstract glyphs built from circles, bars and arcs. They echo the
+  // old sequence (flame, bird, light, star) without depicting any of them.
+  const W = 7; // stroke weight in the 100-unit box
+  const ink = (x, fn) => { x.lineWidth = W; x.lineCap = 'square'; x.lineJoin = 'miter'; x.beginPath(); fn(x); x.stroke(); };
+  const circle = (x, cx, cy, r) => { x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, Math.PI * 2); };
+
+  // Ascent: a stem rising from a small hollow orb, crossed unevenly, hooked at the top.
+  const ascent = mask((x) => ink(x, (x) => {
+    circle(x, 50, 80, 9);
+    x.moveTo(50, 71); x.lineTo(50, 14);
+    x.moveTo(32, 46); x.lineTo(62, 46);
+    x.moveTo(44, 30); x.lineTo(70, 30);
+    x.moveTo(50, 14); x.lineTo(64, 8);
+  }));
+  // Wing: two mirrored arcs on a horizon, a point above.
+  const wing = mask((x) => {
+    ink(x, (x) => {
+      x.arc(30, 62, 22, Math.PI * 1.1, Math.PI * 1.9);
+      x.moveTo(92, 62); x.arc(70, 62, 22, Math.PI * 1.9, Math.PI * 1.1, true);
+      x.moveTo(12, 70); x.lineTo(88, 70);
+      x.moveTo(50, 70); x.lineTo(50, 86);
+    });
+    x.beginPath(); x.arc(50, 24, 6, 0, Math.PI * 2); x.fill();
   });
-  const bird = mask((x) => {
-    x.fill(new Path2D('M4 38 C20 26 37 30 50 54 C63 30 80 26 96 38 C80 37 64 45 55 63 L50 76 L45 63 C36 45 20 37 4 38 Z'));
-  });
-  const light = mask((x) => {
-    const g = x.createRadialGradient(50, 50, 0, 50, 50, 26);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, 100, 100);
-    x.lineCap = 'round';
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      const len = k % 2 ? 26 : 46;
-      x.lineWidth = k % 2 ? 2 : 3.5;
-      x.beginPath();
-      x.moveTo(50, 50);
-      x.lineTo(50 + Math.cos(a) * len, 50 + Math.sin(a) * len);
-      x.stroke();
-    }
-  });
-  const star = mask((x) => {
-    x.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const a = -Math.PI / 2 + (k * Math.PI) / 5;
-      const r = k % 2 ? 19 : 46;
-      x.lineTo(50 + Math.cos(a) * r, 53 + Math.sin(a) * r);
-    }
-    x.closePath();
-    x.fill();
-  });
-  const shapes = [flame, bird, light, star];
+  // Radiance: a ring with an eye-like lens and four uneven rays.
+  const radiance = mask((x) => ink(x, (x) => {
+    circle(x, 50, 50, 16);
+    x.moveTo(50, 8); x.lineTo(50, 28);
+    x.moveTo(50, 72); x.lineTo(50, 82);
+    x.moveTo(8, 50); x.lineTo(26, 50);
+    x.moveTo(74, 50); x.lineTo(92, 50);
+    x.moveTo(70, 30); x.lineTo(80, 20);
+  }));
+  // Lodestar: a triangle pierced by a vertical, with a crescent below.
+  const lodestar = mask((x) => ink(x, (x) => {
+    x.moveTo(50, 14); x.lineTo(80, 64); x.lineTo(20, 64); x.closePath();
+    x.moveTo(50, 6); x.lineTo(50, 70);
+    x.moveTo(70, 82); x.arc(50, 74, 20, Math.PI * 0.15, Math.PI * 0.85);
+  }));
+  const shapes = [ascent, wing, radiance, lodestar];
 
   // 4x4 Bayer matrix for ordered dithering.
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
