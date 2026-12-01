@@ -19,7 +19,9 @@
 
   <main>
     <section id="hero">
-      <h1>Strategic Product Design Leader</h1>
+      <canvas class="hero-canvas" aria-hidden="true"></canvas>
+      <div class="hero-content">
+        <h1>Strategic Product Design Leader</h1>
       <div class="meta">
         <div>
           <p class="label">Currently</p>
@@ -30,6 +32,10 @@
           <p>New York City</p>
         </div>
       </div>
+      </div>
+    </section>
+
+    <section class="hero-media">
       <img class="hero-image" src="https://framerusercontent.com/images/wg0Bcrvt2TY1YPDcoFSo9vxa9AM.webp" alt="" width="2192" height="867">
     </section>
 
@@ -46,10 +52,10 @@
   </main>
 
   <footer>
-    <div>
-      <a href="#hero" class="mark">JJ.</a>
-      <a href="https://www.jjmelendez.com/art_home" aria-label="Art">🥚</a>
-    </div>
+    <a href="#hero" class="signature">
+      <canvas class="sigil" aria-hidden="true"></canvas>
+      <span>JJ Melendez</span>
+    </a>
     <nav>
       <a href="#about-us">About</a>
       <a href="https://www.linkedin.com/in/jj-melendez-645134149/">LinkedIn</a>
@@ -57,5 +63,7 @@
       <a href="https://bsky.app/profile/jjfromthefuture.bsky.social">Blue Sky</a>
     </nav>
   </footer>
+  <script src="hero.js" defer></script>
+  <script src="sigil.js" defer></script>
 </body>
 </html>
