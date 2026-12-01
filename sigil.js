@@ -78,10 +78,23 @@
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   const mix = (a, b, f) => a + (b - a) * f;
 
+  // One small glow sprite, recoloured per frame, instead of a gradient per spark.
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 32;
+  const sctx = sprite.getContext('2d');
+  const paintSprite = ([r, g, b]) => {
+    const grad = sctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, `rgba(${r},${g},${b},1)`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    sctx.clearRect(0, 0, 32, 32);
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 32, 32);
+  };
+
   const resize = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = canvas.clientWidth * dpr;
-    canvas.height = canvas.clientHeight * dpr;
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
   };
   resize();
   window.addEventListener('resize', resize);
@@ -100,6 +113,7 @@
     ctx.clearRect(0, 0, w, canvas.height);
     ctx.globalCompositeOperation = 'lighter';
     const hue = from.hue.map((c, i) => Math.round(mix(c, to.hue[i], f)));
+    paintSprite(hue);
 
     for (let i = 0; i < N; i++) {
       const [ph, sp] = seeds[i];
@@ -109,17 +123,22 @@
       const x = mix(a[0], b[0], f) + Math.sin(now * 0.003 * sp + ph) * jitter;
       const y = mix(a[1], b[1], f) + Math.cos(now * 0.0027 * sp + ph) * jitter;
       const twinkle = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(now * 0.008 * sp + ph * 3), 3);
-      const r = (0.9 + twinkle * 1.6) * scale;
-      const g = ctx.createRadialGradient(x * scale, y * scale, 0, x * scale, y * scale, r * 2.2);
-      g.addColorStop(0, `rgba(${hue[0]},${hue[1]},${hue[2]},${0.9 * twinkle})`);
-      g.addColorStop(1, `rgba(${hue[0]},${hue[1]},${hue[2]},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x * scale, y * scale, r * 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      const r = (0.9 + twinkle * 1.6) * scale * 2.2;
+      ctx.globalAlpha = 0.9 * twinkle;
+      ctx.drawImage(sprite, x * scale - r, y * scale - r, r * 2, r * 2);
     }
-    if (!still) requestAnimationFrame(draw);
+    ctx.globalAlpha = 1;
+    if (!still && onScreen) raf = requestAnimationFrame(draw);
   };
+
+  // Only animate while the footer is on screen.
+  let onScreen = true;
+  let raf = 0;
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    cancelAnimationFrame(raf);
+    if (onScreen && !still) raf = requestAnimationFrame(draw);
+  }).observe(canvas);
   // With reduced motion, show the star and stop.
-  requestAnimationFrame(still ? () => draw(3 * (HOLD + MORPH)) : draw);
+  if (still) requestAnimationFrame(() => draw(3 * (HOLD + MORPH)));
 })();

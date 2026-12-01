@@ -3,7 +3,10 @@
 (() => {
   const canvas = document.querySelector('.hero-canvas');
   if (!canvas) return;
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl', {
+    antialias: false, alpha: false, depth: false, stencil: false,
+    preserveDrawingBuffer: false, powerPreference: 'low-power',
+  });
   if (!gl) return;
 
   const vert = `
@@ -32,7 +35,7 @@
     float fbm(vec2 p) {
       float v = 0.0, a = 0.5;
       mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-      for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+      for (int i = 0; i < 4; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
       return v;
     }
 
@@ -113,10 +116,17 @@
   const uRes = gl.getUniformLocation(prog, 'res');
   const uT = gl.getUniformLocation(prog, 't');
 
+  // Render well below screen resolution: the field is soft anyway, and phones
+  // (iOS Safari especially) kill the tab if the GPU is kept too busy.
+  const MAX_PIXELS = 360000;
+  let quality = 0.75;
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const w = Math.round(canvas.clientWidth * dpr);
-    const h = Math.round(canvas.clientHeight * dpr);
+    let w = canvas.clientWidth * quality;
+    let h = canvas.clientHeight * quality;
+    const over = Math.sqrt((w * h) / MAX_PIXELS);
+    if (over > 1) { w /= over; h /= over; }
+    w = Math.max(1, Math.round(w));
+    h = Math.max(1, Math.round(h));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -129,14 +139,35 @@
   const start = performance.now() - 40000; // start mid-drift so the first frame is already interesting
   let visible = true;
   let raf = 0;
+  let last = 0;
+  let slow = 0;
+  let dead = false;
 
   const draw = (now) => {
+    if (dead) return;
+    // Cap at ~30fps and back off if frames are slow.
+    if (!still && now - last < 32) { raf = requestAnimationFrame(draw); return; }
+    const dt = now - last;
+    last = now;
+    if (dt > 70 && dt < 1000) slow++;
+    if (slow > 20) {
+      slow = 0;
+      if (quality > 0.3) quality *= 0.7;
+      else { draw.stop = true; }
+    }
     resize();
     gl.uniform1f(uT, (now - start) / 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.classList.add('is-live');
-    if (!still && visible) raf = requestAnimationFrame(draw);
+    if (!still && visible && !draw.stop) raf = requestAnimationFrame(draw);
   };
+
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    dead = true;
+    cancelAnimationFrame(raf);
+    canvas.classList.remove('is-live'); // fall back to the CSS gradient
+  });
 
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
