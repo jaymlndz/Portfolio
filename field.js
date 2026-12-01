@@ -1,4 +1,5 @@
-// The field: one WebGL canvas fixed behind the page. Quiet ink, and in the hero a
+// The field: one WebGL canvas fixed behind the page. Quiet ink, a sharp noisy
+// blade of light along the bottom edge on first load, and in the hero a
 // single prismatic light. Tap or click the hero and the light nearest you divides,
 // like a cell in meiosis: two daughters pinch apart, drift, and stay linked by faint
 // filaments. Keep tapping and the colony grows (up to 12). A refresh starts again
@@ -25,8 +26,8 @@
     uniform vec4 lights[MAX];   // x, y, energy (0..1), hue (0..1)
     uniform vec4 bonds[MAX];    // x1, y1, x2, y2 of a parent/daughter link (strength in links[i])
     uniform float bondk[MAX];
-    uniform vec2 look;     // smoothed pointer, -1..1: parallax
-    uniform float travel;  // scroll distance in viewport heights: dolly through the motes
+    uniform float edge;    // bottom light: 1 at the top of the page, fades out on scroll
+    uniform float intro;   // 0..1 over the first seconds: the bottom light opening
 
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -46,37 +47,63 @@
       return length(pa - ba * h);
     }
 
-    // Depth: four layers of drifting motes, from fine far dust to large, soft,
-    // prism-rimmed bokeh up close. Nearer layers parallax and travel faster.
-    vec3 motes(vec2 p, vec2 key) {
-      vec3 acc = vec3(0.0);
-      for (int l = 0; l < 4; l++) {
-        float fl = float(l);
-        float z = 1.0 + fl * 1.1;                // 1 far .. 4.3 near
-        float cell = 0.07 * z;                    // near layers: bigger, sparser
-        vec2 q = p * (1.0 - travel * 0.03 * z);   // dolly: near layers swell first
-        q += look * 0.035 * z * z;                 // parallax
-        q.y += travel * 0.22 * z + t * 0.004 * z;  // drift upward as you descend
-        q += vec2(fl * 7.13, fl * 3.71);
-        vec2 id = floor(q / cell);
-        vec2 f = q / cell - id - 0.5;
-        float h = hash(id + fl * 19.0);
-        if (h > 0.26 - 0.045 * fl) continue;
-        vec2 o = vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5;
-        float d = length(f - o * 0.6) * cell;
-        float rad = cell * (0.05 + 0.10 * hash(id + 1.3)) * (0.5 + 0.25 * z);
-        float soft = 0.15 + 0.2 * fl;              // near motes are out of focus
-        float disc = smoothstep(rad, rad * (1.0 - soft), d);
-        float rim = exp(-pow((d - rad * 0.92) / (rad * 0.12 + 0.0005), 2.0)) * step(1.5, fl);
-        float tw = 0.65 + 0.35 * sin(t * (0.3 + h) + h * 40.0);
-        float lum = (0.09 + 0.03 * fl) * tw / (1.0 + fl * 0.5);
-        // motes catch the light: brighter near the main source
-        float near = 1.0 + 2.5 * hero * exp(-length(p - key) * 3.0);
-        vec3 c = mix(vec3(0.86, 0.9, 1.0), spectrum(fract(h * 7.0)), 0.25);
-        acc += c * disc * lum * near;
-        acc += mix(vec3(0.8, 0.85, 1.0), spectrum(fract(h * 3.0 + 0.2)), 0.55) * rim * 0.035 * near;
-      }
-      return acc;
+    float vnoise(float x) {
+      float i = floor(x), f = fract(x);
+      float a = hash(vec2(i, 1.7)), b = hash(vec2(i + 1.0, 1.7));
+      return mix(a, b, f * f * (3.0 - 2.0 * f));
+    }
+
+    // Light slicing in along the bottom edge of the screen: a hairline blade split
+    // into spectral fringes, noisy shafts rising off it, live static through both.
+    // It opens from the centre on load and fades away once you scroll.
+    vec3 blade(vec2 uv, vec2 px) {
+      if (edge < 0.001) return vec3(0.0);
+      float aspect = res.x / res.y;
+      float x = uv.x;
+      float y = uv.y * (1.0 / aspect) * 1.0;   // height in width units, so it stays thin on phones
+      float y0 = 0.010;
+
+      // opening sweep from the centre
+      float open = smoothstep(0.0, 0.08, intro * 0.62 - abs(x - 0.5));
+
+      // where the light comes through hardest: a hot spot that wanders slowly
+      float hot = 0.64 + 0.08 * sin(t * 0.11) + 0.03 * sin(t * 0.37);
+      float dx = x - hot;
+      float along = 0.25 + 0.75 * exp(-abs(dx) * 3.2);
+
+      // noisy intensity along the blade, with fast flicker
+      float n = 0.6 + 0.4 * vnoise(x * 38.0 + t * 0.6) * vnoise(x * 9.0 - t * 0.25);
+      float flick = 0.88 + 0.12 * hash(vec2(floor(x * 220.0), floor(t * 24.0)));
+      float I = n * flick * open * along;
+
+      float dy = y - y0;
+      float ady = abs(dy);
+      // white-hot core with a soft bloom
+      vec3 core = vec3(1.0, 0.99, 0.97) * (exp(-pow(dy / 0.0011, 2.0)) * 2.6 + exp(-ady * 70.0) * 0.5 + exp(-ady * 14.0) * 0.12);
+      // dispersion: thin fringes either side of the core
+      vec3 line = vec3(
+        exp(-pow((dy - 0.0030) / 0.0016, 2.0)) * 0.9,
+        exp(-pow((dy - 0.0004) / 0.0016, 2.0)) * 0.35,
+        exp(-pow((dy + 0.0028) / 0.0016, 2.0)) * 0.9
+      ) + spectrum(clamp(0.5 - dy / 0.012, 0.0, 1.0)) * exp(-ady * 160.0) * 0.4;
+      vec3 glow = vec3(0.70, 0.78, 1.0) * (exp(-max(dy, 0.0) * 24.0) * 0.16 + exp(-abs(dx) * 5.0) * exp(-max(dy, 0.0) * 7.0) * 0.16);
+
+      // the hot spot itself: a point source with a vertical spike
+      vec2 hp = vec2(dx, dy);
+      float hs = 0.004 / (dot(hp, hp) * 900.0 + 0.004);
+      float spike = exp(-abs(dx) * 900.0) * exp(-max(dy, 0.0) * 9.0) * 0.6;
+
+      // shafts: uneven columns of light rising off the blade
+      float cols = vnoise(x * 70.0 + t * 0.15) * vnoise(x * 23.0 - t * 0.08);
+      float shaft = pow(cols, 2.0) * exp(-max(dy, 0.0) * mix(4.0, 12.0, 1.0 - cols)) * step(0.0, dy);
+      vec3 shafts = mix(vec3(0.75, 0.8, 1.0), spectrum(fract(x * 3.0 + t * 0.02)), 0.3) * shaft * 0.55;
+
+      vec3 hotc = vec3(1.0, 0.98, 0.95) * (hs * 2.0 + spike) * open;
+      vec3 c = (line + core + glow + shafts) * I + hotc;
+      // static rides on the light
+      float grain = hash(px + fract(t * 37.0) * 311.0);
+      c *= 0.55 + 0.9 * grain;
+      return c * edge;
     }
 
     void main() {
@@ -130,7 +157,7 @@
         col += mix(vec3(0.6, 0.8, 1.0), spectrum(fract(fg * 0.37)), 0.7) * (ghost + edge * 0.08) * k;
       }
 
-      col += motes(p, lights[0].xy);
+      col += blade(uv, gl_FragCoord.xy);
       col += vec3(0.020, 0.020, 0.028);
       col *= 1.0 - 0.5 * pow(length(uv - 0.5) * 1.2, 2.0);
       col += (hash(gl_FragCoord.xy + fract(t * 23.0) * 517.0) - 0.5) * 0.035;
@@ -162,7 +189,7 @@
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = (n) => gl.getUniformLocation(prog, n);
   const uRes = U('res'), uT = U('t'), uHero = U('hero'), uCount = U('count');
-  const uLook = U('look'), uTravel = U('travel');
+  const uEdge = U('edge'), uIntro = U('intro');
   const uLights = U('lights'), uBonds = U('bonds'), uBondk = U('bondk');
 
   const MAX_PIXELS = 420000;
@@ -192,12 +219,7 @@
   const lights = [{ x: hx, y: hy, vx: 0, vy: 0, e: 1, hue: 0.55, sib: -1, born: 0 }];
   let lean = [0, 0], leanT = [0, 0];
 
-  // Parallax target: pointer on desktop, finger on touch, and a slow idle sway.
-  let look = [0, 0], lookT = [0, 0];
-  const setLook = (x, y) => { lookT = [(x / window.innerWidth) * 2 - 1, -((y / window.innerHeight) * 2 - 1)]; };
-  window.addEventListener('touchmove', (e) => { const t0 = e.touches[0]; if (t0) setLook(t0.clientX, t0.clientY); }, { passive: true });
   window.addEventListener('pointermove', (e) => {
-    setLook(e.clientX, e.clientY);
     const [px, py] = toField(e.clientX, e.clientY);
     leanT = [(px - hx) * 0.2, (py - hy) * 0.2];
   }, { passive: true });
@@ -280,17 +302,21 @@
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last = 0, raf = 0, lost = false;
+  // The bottom light shows on first load only: once you scroll, it fades and stays gone.
+  let scrolled = window.scrollY > 4, edgeV = scrolled ? 0 : 1;
+  const born = performance.now();
 
   const draw = (now) => {
     if (lost) return;
     if (!still && now - last < 32) { raf = requestAnimationFrame(draw); return; }
     last = now;
     resize();
-    const sway = [Math.sin(now / 5200) * 0.25, Math.cos(now / 6700) * 0.18];
-    look[0] += (lookT[0] + sway[0] - look[0]) * 0.035;
-    look[1] += (lookT[1] + sway[1] - look[1]) * 0.035;
-    gl.uniform2f(uLook, look[0], look[1]);
-    gl.uniform1f(uTravel, window.scrollY / window.innerHeight);
+    const sy = window.scrollY;
+    if (sy > 4) scrolled = true;
+    edgeV += ((scrolled ? 0 : 1) - edgeV) * (scrolled ? 0.06 : 0.2);
+    if (scrolled && edgeV < 0.002) edgeV = 0;
+    gl.uniform1f(uEdge, still ? (sy > 4 ? 0 : 1) : edgeV);
+    gl.uniform1f(uIntro, still ? 1 : Math.min(1, (now - born) / 1800));
     lean[0] += (leanT[0] - lean[0]) * 0.04;
     lean[1] += (leanT[1] - lean[1]) * 0.04;
     step();
