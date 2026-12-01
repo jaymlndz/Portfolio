@@ -72,43 +72,32 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .link:hover::after { transform: scaleX(1); transform-origin: left; }
 
-/* Buttons: HUD brackets instead of pills. Corners open out on hover,
-   a prismatic hairline draws itself, and a small spectral core turns. */
+/* Buttons: glass slabs. Frosted pane, lit top edge, red and blue
+   fringes on the sides, and a spectral sheen that sweeps through on hover. */
 .button {
-  --c: 9px;
-  position: relative; display: inline-flex; align-items: center; gap: 12px;
-  font-family: var(--mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .18em;
-  text-decoration: none; color: var(--bone);
-  padding: 13px 18px 13px 16px;
-  background:
-    linear-gradient(currentColor, currentColor) top left / var(--c) 1px,
-    linear-gradient(currentColor, currentColor) top left / 1px var(--c),
-    linear-gradient(currentColor, currentColor) top right / var(--c) 1px,
-    linear-gradient(currentColor, currentColor) top right / 1px var(--c),
-    linear-gradient(currentColor, currentColor) bottom left / var(--c) 1px,
-    linear-gradient(currentColor, currentColor) bottom left / 1px var(--c),
-    linear-gradient(currentColor, currentColor) bottom right / var(--c) 1px,
-    linear-gradient(currentColor, currentColor) bottom right / 1px var(--c),
-    rgba(241, 242, 246, .03);
-  background-repeat: no-repeat;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  transition: --c .5s, letter-spacing .6s cubic-bezier(.2, .7, .1, 1), transform .6s cubic-bezier(.2, .7, .1, 1);
+  position: relative; overflow: hidden; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 11px 14px 11px 16px; border-radius: 3px;
+  color: var(--bone); text-decoration: none;
+  font-family: var(--display); font-weight: 500; font-size: .875rem;
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.35),
+    0 0 0 1px rgba(255,255,255,.07),
+    -1px 0 0 rgba(255,70,120,.35), 1px 0 0 rgba(70,170,255,.35),
+    0 20px 40px -20px rgba(0,0,0,.8);
+  transition: transform .6s cubic-bezier(.2, .7, .1, 1);
 }
-@property --c { syntax: '<length>'; inherits: false; initial-value: 9px; }
+.button .arr { font-family: var(--mono); font-size: .8em; opacity: .55; transition: opacity .6s; }
 .button::before {
-  content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none;
-  background: conic-gradient(from 0deg, #ff4d6d, #ffb84d, #f4ff7a, #5dffb0, #4dc3ff, #9d7bff, #ff4d6d);
-  box-shadow: 0 0 10px rgba(180, 200, 255, .55);
-  animation: core 6s linear infinite;
+  content: ''; position: absolute; inset: -20% -10%; z-index: -1; pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.10) 46%, rgba(255,140,170,.10) 49%,
+    rgba(140,255,210,.10) 51%, rgba(140,200,255,.12) 53%, transparent 64%);
+  transform: translateX(-70%); transition: transform 1.4s cubic-bezier(.3, .6, .1, 1);
 }
-.button::after {
-  content: ''; position: absolute; left: 16px; right: 16px; bottom: 6px; height: 1px;
-  background: var(--prism); opacity: .9;
-  transform: scaleX(0); transform-origin: left; transition: transform .7s cubic-bezier(.2, .7, .1, 1);
-}
-.button:hover { --c: 18px; letter-spacing: .26em; }
-.button:hover::after { transform: scaleX(1); }
-@keyframes core { to { transform: rotate(1turn); } }
+.button:hover::before { transform: translateX(70%); }
+.button:hover .arr { opacity: 1; }
 
 /* ---------- Layout ---------- */
 
@@ -186,8 +175,7 @@ h2 {
 #contact { display: flex; flex-direction: column; align-items: flex-start; gap: 40px; padding-bottom: 160px; }
 #contact p { max-width: 36rem; margin: 0; font-size: 1.125rem; color: var(--bone-dim); }
 #contact p a { color: var(--bone); text-decoration-color: rgba(241, 242, 246, .4); text-underline-offset: 5px; }
-.button-large { --c: 14px; font-size: clamp(.95rem, 1.6vw, 1.125rem); padding: 24px 34px 24px 28px; }
-.button-large:hover { --c: 28px; }
+.button-large { gap: 40px; min-width: 240px; font-size: 1rem; padding: 18px 20px 18px 22px; }
 
 /* ---------- Footer ---------- */
 
@@ -220,5 +208,5 @@ footer nav { display: flex; gap: 28px; flex-wrap: wrap; }
   .illuminate .w { opacity: 1; }
   .soft .ch { opacity: 1; filter: none; transform: none; }
   #hero > h1, #hero > .meta { transform: none; filter: none; opacity: 1; }
-  .button, .button::before { transition: none; animation: none; }
+  .button, .button::before { transition: none; }
 }

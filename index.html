@@ -10,7 +10,7 @@
   <link rel="preload" href="fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts.css?v=12">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <canvas class="field" aria-hidden="true"></canvas>
@@ -20,7 +20,7 @@
     <a href="#hero" class="mark">JJ.</a>
     <nav>
       <a href="#about-us" class="link">About</a>
-      <a href="https://www.linkedin.com/in/jj-melendez-645134149/" class="button">Get in touch</a>
+      <a href="https://www.linkedin.com/in/jj-melendez-645134149/" class="button">Get in touch <span class="arr" aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
@@ -49,7 +49,7 @@
 
     <section id="contact" class="reveal">
       <p>I write about design, work, and leadership on LinkedIn. You can reach me at <a href="mailto:hello@jjmelendez.com">hello@jjmelendez.com</a>.</p>
-      <a href="https://www.linkedin.com/in/jj-melendez-645134149/" class="button button-large">Let's talk</a>
+      <a href="https://www.linkedin.com/in/jj-melendez-645134149/" class="button button-large">Let's talk <span class="arr" aria-hidden="true">↗</span></a>
     </section>
   </main>
 
@@ -68,6 +68,7 @@
 
   <script src="field.js?v=12" defer></script>
   <script src="ui.js?v=12" defer></script>
-  <script src="sigil.js?v=12" defer></script>
+  <script src="sigils.js?v=4"></script>
+  <script>Sigils.mount(document.querySelector('.sigil'), { style: 'flesh' });</script>
 </body>
 </html>
