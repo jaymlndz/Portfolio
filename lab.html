@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Lab: buttons and sigils</title>
+  <link rel="stylesheet" href="fonts.css?v=12">
+  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="lab.css?v=1">
+</head>
+<body>
+  <canvas class="field" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <main class="lab">
+    <p class="label">Lab · not linked from the site</p>
+    <h1>Pick a button and a sigil</h1>
+
+    <h2>Sigils</h2>
+    <p class="note">Each sigil is generated from a word, the chaos-magic way: repeated letters removed, each remaining letter a point on a wheel, the word drawn as one stroke, ring at the start, bar at the end. They cycle: JJ Melendez → Signal → Strategy → Limn.</p>
+    <div class="grid">
+      <div class="cell">
+        <p class="label">1 · Corrode</p>
+        <p>Sharp glyph eaten by a slow rust field. Dead bits, stray live bits, ink bleed, torn rows.</p>
+        <canvas class="big" data-sigil="corrode"></canvas>
+        <div class="sig"><canvas class="small" data-sigil="corrode"></canvas>JJ Melendez</div>
+      </div>
+      <div class="cell">
+        <p class="label">2 · Flesh</p>
+        <p>The glyph as tissue. Strokes swell, pinch and grow nodules as the threshold breathes. Bright membrane, dithered body.</p>
+        <canvas class="big" data-sigil="flesh"></canvas>
+        <div class="sig"><canvas class="small" data-sigil="flesh"></canvas>JJ Melendez</div>
+      </div>
+      <div class="cell">
+        <p class="label">3 · Signal</p>
+        <p>The glyph only exists as interference: scan lines pushed up by it, split into red, green and blue, jittering.</p>
+        <canvas class="big" data-sigil="signal"></canvas>
+        <div class="sig"><canvas class="small" data-sigil="signal"></canvas>JJ Melendez</div>
+      </div>
+    </div>
+
+    <h2>Buttons</h2>
+    <p class="note">Top row at rest, bottom row on hover.</p>
+    <div class="grid">
+      <div class="cell">
+        <p class="label">A · Hairline</p>
+        <p>No box. Type, an arrow, and a living spectral rule underneath. Hover brightens the rule and nudges the arrow.</p>
+        <div class="row"><a class="btn-a" href="#">Let's talk <span class="arr">↗</span></a></div>
+        <div class="row"><a class="btn-a is-hover" href="#">Let's talk <span class="arr">↗</span></a></div>
+      </div>
+      <div class="cell">
+        <p class="label">B · Glass slab</p>
+        <p>A pane of frosted glass with dispersion on its edges. On hover, one band of light passes through it.</p>
+        <div class="row"><a class="btn-b" href="#">Let's talk <span class="arr">↗</span></a></div>
+        <div class="row"><a class="btn-b is-hover" href="#">Let's talk <span class="arr">↗</span></a></div>
+      </div>
+      <div class="cell">
+        <p class="label">C · Live signal</p>
+        <p>A solid bone block carrying live static. Hover snaps it to ink with an RGB-split edge.</p>
+        <div class="row"><a class="btn-c" href="#"><span class="dot"></span>Let's talk</a></div>
+        <div class="row"><a class="btn-c is-hover" href="#"><span class="dot"></span>Let's talk</a></div>
+      </div>
+    </div>
+  </main>
+  <script src="field.js?v=12" defer></script>
+  <script src="sigils.js?v=4"></script>
+  <script>document.querySelectorAll('[data-sigil]').forEach((c) => Sigils.mount(c, { style: c.dataset.sigil }));</script>
+</body>
+</html>
