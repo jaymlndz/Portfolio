@@ -186,7 +186,7 @@ footer {
 }
 footer nav { display: flex; gap: 28px; flex-wrap: wrap; }
 .signature { display: inline-flex; align-items: center; gap: 16px; text-decoration: none; font-size: 1.25rem; font-weight: 500; letter-spacing: -.01em; }
-.sigil { width: 64px; height: 64px; image-rendering: pixelated; }
+.sigil { width: 64px; height: 64px; }
 
 /* ---------- Motion ---------- */
 

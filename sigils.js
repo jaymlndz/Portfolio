@@ -2,7 +2,7 @@
 // wheel, the word is drawn as one stroke through its letters, with a ring at the
 // start and a bar at the end. The glyphs are then rendered with grit.
 //
-// Usage: Sigils.mount(canvas, { style: 'corrode' | 'flesh' | 'signal', words: [...] })
+// Usage: Sigils.mount(canvas, { style: 'bloom' | 'corrode' | 'flesh' | 'signal', words: [...] })
 window.Sigils = (() => {
   const N = 96; // internal resolution (pixels per side)
 
@@ -100,6 +100,13 @@ window.Sigils = (() => {
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  // warm light sources for the bloom style: colour, drift speeds, phase
+  const EMBERS = [
+    [[0.85, 0.12, 0.10], 0.21, 0.17, 0.0],
+    [[1.0, 0.38, 0.12], 0.13, 0.23, 2.1],
+    [[1.0, 0.70, 0.30], 0.18, 0.11, 4.0],
+    [[0.92, 0.22, 0.42], 0.09, 0.19, 5.3],
+  ];
   const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
   const mount = (canvas, { style = 'corrode', words = ['JJ Melendez', 'Signal', 'Strategy', 'Limn'], hold = 2600, morph = 1600 } = {}) => {
@@ -111,8 +118,14 @@ window.Sigils = (() => {
     off.width = off.height = N;
     const octx = off.getContext('2d');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const SN = N / 6;
+    const small = document.createElement('canvas');
+    small.width = small.height = SN;
+    const sctx = small.getContext('2d');
 
+    let vig = null;
     const resize = () => {
+      vig = null;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(canvas.clientWidth * dpr);
       canvas.height = Math.round(canvas.clientHeight * dpr);
@@ -136,7 +149,59 @@ window.Sigils = (() => {
       ctx.clearRect(0, 0, W, H);
       ctx.imageSmoothingEnabled = false;
 
-      if (style === 'signal') {
+      if (style === 'bloom') {
+        // Bloom: the same warm light as the hero colony. Drifting embers tint the glyph
+        // like a gradient mesh; where its strokes cross, the light piles up and burns
+        // through amber to white. It flares as one sigil melts into the next.
+        const d = img.data;
+        const flare = Math.sin(Math.PI * f);
+        const gain = 1.5 + 0.25 * Math.sin(t * 0.8) + 1.1 * flare;
+        const pts = EMBERS.map(([c, sx, sy, ph]) => [c,
+          N * (0.5 + 0.32 * Math.sin(t * sx + ph)), N * (0.5 + 0.32 * Math.cos(t * sy + ph * 1.7))]);
+        for (let j = 0; j < N; j++) {
+          for (let i = 0; i < N; i++) {
+            const kk = j * N + i;
+            const m = smooth(seed[kk] * 0.5, seed[kk] * 0.5 + 0.5, f);
+            const soft = A.soft[kk] * (1 - m) + B.soft[kk] * m;
+            const cov = A.cov[kk] * (1 - m) + B.cov[kk] * m;
+            const o = kk * 4;
+            const dens = (soft * 1.6 + cov * 0.9) * (0.9 + 0.2 * vnoise(i * 0.12 + t * 0.4, j * 0.12 - t * 0.3));
+            if (dens < 0.01) { d[o + 3] = 0; continue; }
+            // gradient mesh colour: embers blended by proximity
+            let r = 0, g = 0, b = 0, ws = 0;
+            for (const [c, px, py] of pts) {
+              const w = 1 / ((i - px) ** 2 + (j - py) ** 2 + 60);
+              r += c[0] * w; g += c[1] * w; b += c[2] * w; ws += w;
+            }
+            const x = dens * gain;
+            const grain = 0.92 + 0.16 * Math.random();
+            const R = (1 - Math.exp(-(r / ws) * x * 2.2)) * grain;
+            const G = (1 - Math.exp(-(g / ws) * x * 1.5)) * grain;
+            const Bc = (1 - Math.exp(-(b / ws) * x * 1.1)) * grain;
+            d[o] = 255 * R; d[o + 1] = 255 * G; d[o + 2] = 255 * Bc;
+            d[o + 3] = 255 * Math.min(1, Math.max(R, G, Bc) * 1.2);
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(off, 0, 0, W, H);
+        // bloom: a tiny copy scaled back up makes a soft halo, cheap on every browser
+        sctx.clearRect(0, 0, SN, SN);
+        sctx.drawImage(off, 0, 0, SN, SN);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55 + 0.35 * flare;
+        ctx.drawImage(small, -W * 0.08, -H * 0.08, W * 1.16, H * 1.16);
+        ctx.globalAlpha = 1;
+        // round off the halo so the canvas edge never shows as a square
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = vig || (vig = (() => {
+          const gr = ctx.createRadialGradient(W / 2, H / 2, W * 0.44, W / 2, H / 2, W * 0.5);
+          gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          return gr;
+        })());
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (style === 'signal') {
         // Raster: horizontal scan lines displaced upward by the glyph, RGB split.
         const rows = 30;
         ctx.globalCompositeOperation = 'lighter';
