@@ -1,45 +1,35 @@
-// Text and section motion: glyph-decode headings, words that light up as you
-// read, and soft reveals. Everything is readable without JS or with reduced motion.
+// Motion, kept slow: the headline surfaces letter by letter out of blur and a
+// single prismatic glint passes through it; the statement lights up as you read;
+// sections settle in; buttons lean gently toward the cursor.
 (() => {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const GLYPHS = '01░▒▓<>/\\|=+*#%§¤∆∇◊◇○●⌁⌇⏃⏚☍⚲✶';
 
-  // Decode: characters resolve from noise into the real text.
-  const decode = (el) => {
-    const text = el.textContent;
+  // Soft reveal: split into words (kept unbreakable) and letters.
+  document.querySelectorAll('.soft').forEach((el) => {
+    const text = el.textContent.trim();
     el.setAttribute('aria-label', text);
-    if (still) return;
-    const chars = [...text];
-    const order = chars.map((_, i) => i * 0.6 + Math.random() * 8);
-    let frame = 0;
-    const tick = () => {
-      let done = true;
-      el.textContent = chars
-        .map((ch, i) => {
-          if (ch === ' ' || frame >= order[i]) return ch;
-          done = false;
-          return GLYPHS[(Math.random() * GLYPHS.length) | 0];
-        })
-        .join('');
-      frame++;
-      if (!done) setTimeout(tick, 30);
-    };
-    tick();
-  };
+    let n = 0;
+    el.innerHTML = text
+      .split(' ')
+      .map((w) => `<span class="word" aria-hidden="true">${[...w]
+        .map((c) => `<span class="ch" style="transition-delay:${(n * 0.045).toFixed(3)}s;--g:${(n++ * 0.035).toFixed(3)}s">${c}</span>`)
+        .join('')}</span>`)
+      .join(' ');
+    const total = n * 45 + 1400;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.classList.add('is-in');
+      if (!still && el.classList.contains('glint')) setTimeout(() => el.classList.add('glinting'), total);
+    }));
+  });
 
-  const decodeEls = [...document.querySelectorAll('[data-decode]')];
+  // Sections settle in as they enter.
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       io.unobserve(e.target);
-      if (e.target.matches('[data-decode]')) decode(e.target);
-      if (e.target.matches('.reveal')) {
-        e.target.classList.add('is-in');
-        e.target.querySelectorAll('.frame').forEach((f) => f.classList.add('is-in'));
-      }
+      e.target.classList.add('is-in');
     }
   }, { threshold: 0.2 });
-  decodeEls.forEach((el) => io.observe(el));
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 
   // Illuminate: each word of the statement lights up as it crosses the middle of the screen.
@@ -52,7 +42,6 @@
     const update = () => {
       const box = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      // 0 when the heading's top hits 85% of the viewport, 1 when its bottom reaches 45%.
       const progress = (vh * 0.85 - box.top) / (box.height + vh * 0.4);
       const lit = Math.round(Math.max(0, Math.min(1, progress)) * spans.length);
       spans.forEach((s, i) => s.classList.toggle('lit', i < lit));
@@ -61,4 +50,17 @@
     window.addEventListener('resize', update);
     update();
   });
+
+  // Buttons drift a few pixels toward a nearby pointer (fine pointers only).
+  if (!still && window.matchMedia('(pointer: fine)').matches) {
+    document.querySelectorAll('.button').forEach((b) => {
+      b.addEventListener('pointermove', (e) => {
+        const r = b.getBoundingClientRect();
+        const x = (e.clientX - r.left - r.width / 2) / r.width;
+        const y = (e.clientY - r.top - r.height / 2) / r.height;
+        b.style.transform = `translate(${x * 8}px, ${y * 6}px)`;
+      });
+      b.addEventListener('pointerleave', () => { b.style.transform = ''; });
+    });
+  }
 })();
