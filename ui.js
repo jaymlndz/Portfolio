@@ -51,6 +51,36 @@
     update();
   });
 
+  // Depth in the hero: type tilts gently toward the pointer as if floating in
+  // front of the light, and recedes into the dark as you scroll away.
+  const heroEl = document.getElementById('hero');
+  if (heroEl && !still) {
+    let rx = 0, ry = 0, tx = 0, ty = 0;
+    const aim = (x, y) => {
+      ty = ((x / window.innerWidth) - 0.5) * 8;   // degrees around Y
+      tx = -((y / window.innerHeight) - 0.5) * 6; // degrees around X
+    };
+    // Tilt only with a mouse or trackpad; on touch, 3D text rasterises soft.
+    if (window.matchMedia('(pointer: fine)').matches) {
+      window.addEventListener('pointermove', (e) => aim(e.clientX, e.clientY), { passive: true });
+    }
+    let lastP = -1;
+    const loop = () => {
+      rx += (tx - rx) * 0.06;
+      ry += (ty - ry) * 0.06;
+      const p = Math.min(1, window.scrollY / (window.innerHeight * 0.85));
+      heroEl.style.setProperty('--rx', `${rx.toFixed(3)}deg`);
+      heroEl.style.setProperty('--ry', `${ry.toFixed(3)}deg`);
+      if (Math.abs(p - lastP) > 0.0005) {
+        heroEl.style.setProperty('--p', p.toFixed(4));
+        heroEl.style.setProperty('--f', p > 0.01 ? `blur(${(p * 6).toFixed(2)}px)` : 'none');
+        lastP = p;
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
   // Buttons drift a few pixels toward a nearby pointer (fine pointers only).
   if (!still && window.matchMedia('(pointer: fine)').matches) {
     document.querySelectorAll('.button').forEach((b) => {

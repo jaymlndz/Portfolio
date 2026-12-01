@@ -142,6 +142,19 @@ h1 {
   70% { color: #aedcff; }
   85% { color: #d4c4ff; text-shadow: 0 0 16px rgba(190, 170, 255, .35); }
 }
+/* Depth: the hero is a small 3D stage. Headline and meta sit on different planes,
+   tilt toward the pointer, and sink back (smaller, softer, dimmer) as you scroll. */
+#hero { perspective: 1400px; perspective-origin: 70% 30%; }
+#hero > h1, #hero > .meta {
+  transform-style: preserve-3d; will-change: transform, filter, opacity;
+  transform:
+    translateZ(calc(var(--z, 0px) - var(--p, 0) * 260px))
+    rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  filter: var(--f, none);
+  opacity: calc(1 - var(--p, 0) * 0.85);
+}
+#hero > h1 { transform-origin: 0% 100%; }
+#hero > .meta { --z: -30px; transform-origin: 0% 0%; }
 .meta { display: flex; gap: clamp(40px, 8vw, 120px); margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
 .meta p { margin: 0; }
 .meta img { display: block; height: 22px !important; width: auto !important; max-width: 120px; margin-top: 12px; filter: brightness(0) invert(1); opacity: .85; }
@@ -189,7 +202,7 @@ footer nav { display: flex; gap: 28px; flex-wrap: wrap; }
 
 /* ---------- Motion ---------- */
 
-.reveal { opacity: 0; transform: translateY(32px); filter: blur(8px); transition: opacity 1.2s ease, transform 1.2s cubic-bezier(.2, .7, .1, 1), filter 1.2s ease; }
+.reveal { opacity: 0; transform: perspective(1200px) translate3d(0, 40px, -120px); filter: blur(10px); transition: opacity 1.2s ease, transform 1.2s cubic-bezier(.2, .7, .1, 1), filter 1.2s ease; }
 .reveal.is-in { opacity: 1; transform: none; filter: none; }
 
 @media (max-width: 640px) {
@@ -206,5 +219,6 @@ footer nav { display: flex; gap: 28px; flex-wrap: wrap; }
   .reveal { opacity: 1; transform: none; filter: none; }
   .illuminate .w { opacity: 1; }
   .soft .ch { opacity: 1; filter: none; transform: none; }
+  #hero > h1, #hero > .meta { transform: none; filter: none; opacity: 1; }
   .button, .button::before { transition: none; animation: none; }
 }

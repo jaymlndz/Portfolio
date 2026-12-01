@@ -25,6 +25,8 @@
     uniform vec4 lights[MAX];   // x, y, energy (0..1), hue (0..1)
     uniform vec4 bonds[MAX];    // x1, y1, x2, y2 of a parent/daughter link (strength in links[i])
     uniform float bondk[MAX];
+    uniform vec2 look;     // smoothed pointer, -1..1: parallax
+    uniform float travel;  // scroll distance in viewport heights: dolly through the motes
 
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -42,6 +44,39 @@
       vec2 pa = p - a, ba = b - a;
       float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
       return length(pa - ba * h);
+    }
+
+    // Depth: four layers of drifting motes, from fine far dust to large, soft,
+    // prism-rimmed bokeh up close. Nearer layers parallax and travel faster.
+    vec3 motes(vec2 p, vec2 key) {
+      vec3 acc = vec3(0.0);
+      for (int l = 0; l < 4; l++) {
+        float fl = float(l);
+        float z = 1.0 + fl * 1.1;                // 1 far .. 4.3 near
+        float cell = 0.07 * z;                    // near layers: bigger, sparser
+        vec2 q = p * (1.0 - travel * 0.03 * z);   // dolly: near layers swell first
+        q += look * 0.035 * z * z;                 // parallax
+        q.y += travel * 0.22 * z + t * 0.004 * z;  // drift upward as you descend
+        q += vec2(fl * 7.13, fl * 3.71);
+        vec2 id = floor(q / cell);
+        vec2 f = q / cell - id - 0.5;
+        float h = hash(id + fl * 19.0);
+        if (h > 0.26 - 0.045 * fl) continue;
+        vec2 o = vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5;
+        float d = length(f - o * 0.6) * cell;
+        float rad = cell * (0.05 + 0.10 * hash(id + 1.3)) * (0.5 + 0.25 * z);
+        float soft = 0.15 + 0.2 * fl;              // near motes are out of focus
+        float disc = smoothstep(rad, rad * (1.0 - soft), d);
+        float rim = exp(-pow((d - rad * 0.92) / (rad * 0.12 + 0.0005), 2.0)) * step(1.5, fl);
+        float tw = 0.65 + 0.35 * sin(t * (0.3 + h) + h * 40.0);
+        float lum = (0.09 + 0.03 * fl) * tw / (1.0 + fl * 0.5);
+        // motes catch the light: brighter near the main source
+        float near = 1.0 + 2.5 * hero * exp(-length(p - key) * 3.0);
+        vec3 c = mix(vec3(0.86, 0.9, 1.0), spectrum(fract(h * 7.0)), 0.25);
+        acc += c * disc * lum * near;
+        acc += mix(vec3(0.8, 0.85, 1.0), spectrum(fract(h * 3.0 + 0.2)), 0.55) * rim * 0.035 * near;
+      }
+      return acc;
     }
 
     void main() {
@@ -95,6 +130,7 @@
         col += mix(vec3(0.6, 0.8, 1.0), spectrum(fract(fg * 0.37)), 0.7) * (ghost + edge * 0.08) * k;
       }
 
+      col += motes(p, lights[0].xy);
       col += vec3(0.020, 0.020, 0.028);
       col *= 1.0 - 0.5 * pow(length(uv - 0.5) * 1.2, 2.0);
       col += (hash(gl_FragCoord.xy + fract(t * 23.0) * 517.0) - 0.5) * 0.035;
@@ -126,6 +162,7 @@
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = (n) => gl.getUniformLocation(prog, n);
   const uRes = U('res'), uT = U('t'), uHero = U('hero'), uCount = U('count');
+  const uLook = U('look'), uTravel = U('travel');
   const uLights = U('lights'), uBonds = U('bonds'), uBondk = U('bondk');
 
   const MAX_PIXELS = 420000;
@@ -155,7 +192,12 @@
   const lights = [{ x: hx, y: hy, vx: 0, vy: 0, e: 1, hue: 0.55, sib: -1, born: 0 }];
   let lean = [0, 0], leanT = [0, 0];
 
+  // Parallax target: pointer on desktop, finger on touch, and a slow idle sway.
+  let look = [0, 0], lookT = [0, 0];
+  const setLook = (x, y) => { lookT = [(x / window.innerWidth) * 2 - 1, -((y / window.innerHeight) * 2 - 1)]; };
+  window.addEventListener('touchmove', (e) => { const t0 = e.touches[0]; if (t0) setLook(t0.clientX, t0.clientY); }, { passive: true });
   window.addEventListener('pointermove', (e) => {
+    setLook(e.clientX, e.clientY);
     const [px, py] = toField(e.clientX, e.clientY);
     leanT = [(px - hx) * 0.2, (py - hy) * 0.2];
   }, { passive: true });
@@ -244,6 +286,11 @@
     if (!still && now - last < 32) { raf = requestAnimationFrame(draw); return; }
     last = now;
     resize();
+    const sway = [Math.sin(now / 5200) * 0.25, Math.cos(now / 6700) * 0.18];
+    look[0] += (lookT[0] + sway[0] - look[0]) * 0.035;
+    look[1] += (lookT[1] + sway[1] - look[1]) * 0.035;
+    gl.uniform2f(uLook, look[0], look[1]);
+    gl.uniform1f(uTravel, window.scrollY / window.innerHeight);
     lean[0] += (leanT[0] - lean[0]) * 0.04;
     lean[1] += (leanT[1] - lean[1]) * 0.04;
     step();
