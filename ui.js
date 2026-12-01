@@ -10,7 +10,7 @@
     el.setAttribute('aria-label', text);
     if (still) return;
     const chars = [...text];
-    const order = chars.map((_, i) => i * 1.6 + Math.random() * 14);
+    const order = chars.map((_, i) => i * 0.6 + Math.random() * 8);
     let frame = 0;
     const tick = () => {
       let done = true;
@@ -22,7 +22,7 @@
         })
         .join('');
       frame++;
-      if (!done) setTimeout(() => requestAnimationFrame(tick), 28);
+      if (!done) setTimeout(tick, 30);
     };
     tick();
   };

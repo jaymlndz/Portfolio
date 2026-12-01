@@ -1,6 +1,6 @@
 // Footer sigil, made of bits. A low-resolution bit field that dissolves between
 // flame, bird, glimmering light and star. Shapes are sampled into coverage masks,
-// then ordered-dithered, scrambled and recoloured every frame like a tiny shader.
+// then ordered-dithered, scrambled and split into prismatic RGB fringes every frame.
 (() => {
   const canvas = document.querySelector('.sigil');
   if (!canvas) return;
@@ -71,17 +71,13 @@
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
   const seed = Float32Array.from({ length: G * G }, () => Math.random());
 
-  const palette = [
-    [109, 15, 36], // oxblood
-    [196, 139, 255], // heliotrope
-    [239, 228, 230], // bone
+  // Each bit is drawn three times, once per colour channel, slightly offset:
+  // the icon sits behind the same prism glass as the rest of the page.
+  const CHANNELS = [
+    [255, 50, 90, -1],
+    [90, 255, 150, 0],
+    [60, 140, 255, 1],
   ];
-  const colour = (v) => {
-    const t = Math.min(1, Math.max(0, v)) * 2;
-    const [a, b] = t < 1 ? [palette[0], palette[1]] : [palette[1], palette[2]];
-    const f = t < 1 ? t : t - 1;
-    return `rgb(${(a[0] + (b[0] - a[0]) * f) | 0},${(a[1] + (b[1] - a[1]) * f) | 0},${(a[2] + (b[2] - a[2]) * f) | 0})`;
-  };
 
   const HOLD = 2000;
   const MORPH = 1400;
@@ -114,6 +110,7 @@
     const W = canvas.width;
     const cell = W / G;
     ctx.clearRect(0, 0, W, W);
+    ctx.globalCompositeOperation = 'lighter';
 
     // Occasional scanline glitch: shift a band of rows sideways.
     const glitchRow = Math.random() < 0.08 ? (Math.random() * G) | 0 : -10;
@@ -136,9 +133,15 @@
 
         const threshold = BAYER[(j % 4) * 4 + (i % 4)];
         if (v <= threshold * 0.9) continue;
-        ctx.fillStyle = colour(v * (0.75 + 0.35 * Math.random()));
         const x = (i + shift) * cell;
-        ctx.fillRect(x + cell * 0.12, j * cell + cell * 0.12, cell * 0.76, cell * 0.76);
+        const y = j * cell;
+        const b = Math.min(1, v * (0.7 + 0.4 * Math.random()));
+        // Fringes widen where bits are changing and in glitched rows.
+        const split = cell * (0.18 + edge * 0.6 + (shift ? 0.5 : 0));
+        for (const [r, g, bl, dir] of CHANNELS) {
+          ctx.fillStyle = `rgba(${r},${g},${bl},${b})`;
+          ctx.fillRect(x + cell * 0.14 + dir * split, y + cell * 0.14, cell * 0.72, cell * 0.72);
+        }
       }
     }
     if (!still && onScreen) raf = requestAnimationFrame(draw);
