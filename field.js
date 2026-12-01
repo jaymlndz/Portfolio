@@ -3,7 +3,8 @@
 // single prismatic light. Tap or click the hero and the light nearest you divides,
 // like a cell in meiosis: two daughters pinch apart, drift, and stay linked by faint
 // filaments. Keep tapping and the colony grows (up to 12). A refresh starts again
-// from one. Cheap by design so it stays smooth on phones.
+// from one. The more light there is, the warmer and hotter it burns: the colony
+// melts into a gradient mesh that blooms toward white heat. Cheap by design so it stays smooth on phones.
 (() => {
   const canvas = document.querySelector('.field');
   if (!canvas) return;
@@ -28,6 +29,7 @@
     uniform float bondk[MAX];
     uniform float edge;    // bottom light: 1 at the top of the page, fades out on scroll
     uniform float intro;   // 0..1 over the first seconds: the bottom light opening
+    uniform float heat;    // 0 with one light, 1 at a full colony: warmer, brighter, burning
 
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -45,6 +47,14 @@
       vec2 pa = p - a, ba = b - a;
       float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
       return length(pa - ba * h);
+    }
+
+    // warm palette for the mesh: ember, coral, amber, rose
+    vec3 warm(float h) {
+      vec3 a = vec3(0.85, 0.12, 0.10), b = vec3(1.0, 0.38, 0.12);
+      vec3 c = vec3(1.0, 0.70, 0.30), d = vec3(0.92, 0.22, 0.42);
+      float x = fract(h) * 4.0;
+      return x < 1.0 ? mix(a, b, x) : x < 2.0 ? mix(b, c, x - 1.0) : x < 3.0 ? mix(c, d, x - 2.0) : mix(d, a, x - 3.0);
     }
 
     float vnoise(float x) {
@@ -112,6 +122,12 @@
       float breathe = 0.85 + 0.15 * sin(t * 0.35) + 0.05 * sin(t * 1.3);
       float k = hero * breathe;
       vec3 col = vec3(0.0);
+      float gain = 1.0 + heat * 0.9;
+      // the mesh is sampled on a slowly warped plane so its seams stay organic
+      vec2 pm = p + 0.035 * vec2(sin(p.y * 5.0 + t * 0.30), cos(p.x * 4.0 - t * 0.24));
+      vec3 msum = vec3(0.0);
+      float wsum = 0.0, dens = 0.0;
+      float spread = mix(16.0, 5.5, heat);
 
       for (int i = 0; i < MAX; i++) {
         if (i >= count) break;
@@ -119,11 +135,19 @@
         vec2 d = p - L.xy;
         float r = length(d);
         float e = L.z;
-        vec3 tint = mix(vec3(1.0, 0.98, 0.96), spectrum(L.w), 0.35);
+        vec3 tint = mix(mix(vec3(1.0, 0.98, 0.96), spectrum(L.w), 0.35), mix(vec3(1.0, 0.86, 0.66), warm(L.w), 0.3), heat);
+
+        // gradient mesh: every light owns a warm colour, blended by proximity
+        vec2 dm = pm - L.xy;
+        float rm2 = dot(dm, dm);
+        float w = e / (rm2 * 10.0 + 0.015);
+        msum += warm(L.w + 0.08 * sin(t * 0.2 + float(i))) * w;
+        wsum += w;
+        dens += e * exp(-rm2 * spread);
 
         // core + bloom
-        col += tint * (0.035 * e / (r * r * 60.0 / max(e, 0.3) + 0.035)) * k;
-        col += vec3(0.75, 0.82, 1.0) * exp(-r * 3.2 / max(e, 0.3)) * 0.12 * e * k;
+        col += tint * (0.035 * e / (r * r * 60.0 / max(e, 0.3) + 0.035)) * k * gain;
+        col += mix(vec3(0.75, 0.82, 1.0), vec3(1.0, 0.6, 0.35), heat) * exp(-r * 3.2 / max(e, 0.3)) * 0.12 * e * k * gain;
         // streak
         col += vec3(0.55, 0.72, 1.0) * exp(-abs(d.y) * 260.0) * exp(-abs(d.x) * 1.6 / e) * 0.45 * e * k;
         // spectral halo, radius scales with energy, phase drifts per light
@@ -143,6 +167,15 @@
           col += mix(vec3(0.9, 0.92, 1.0), spectrum(fract(L.w + 0.5 * length(p - B.xy) / max(len, 0.01))), 0.6) * thread * bk * k;
           col += vec3(0.95, 0.95, 1.0) * bridge * 0.5 * k;
         }
+      }
+
+      // Bloom and burn: where light piles up the mesh saturates through ember and
+      // amber toward white heat, like film overexposed by its own glow.
+      if (heat > 0.001) {
+        vec3 mesh = msum / max(wsum, 1e-4);
+        float m = dens * heat * k * (0.9 + 0.1 * sin(t * 0.5));
+        vec3 burn = 1.0 - exp(-mesh * m * vec3(2.2, 1.5, 1.1));
+        col += burn * 0.85 + vec3(1.0, 0.9, 0.75) * smoothstep(1.2, 3.0, m) * 0.25;
       }
 
       // Ghosts from the first light only, so the frame stays clean.
@@ -189,7 +222,8 @@
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = (n) => gl.getUniformLocation(prog, n);
   const uRes = U('res'), uT = U('t'), uHero = U('hero'), uCount = U('count');
-  const uEdge = U('edge'), uIntro = U('intro');
+  const uEdge = U('edge'), uIntro = U('intro'), uHeat = U('heat');
+  let heatV = 0;
   const uLights = U('lights'), uBonds = U('bonds'), uBondk = U('bondk');
 
   const MAX_PIXELS = 420000;
@@ -321,6 +355,9 @@
     lean[1] += (leanT[1] - lean[1]) * 0.04;
     step();
     upload(now);
+    const heatT = Math.pow((lights.length - 1) / (MAX - 1), 0.75);
+    heatV = still ? heatT : heatV + (heatT - heatV) * 0.03;
+    gl.uniform1f(uHeat, heatV);
     gl.uniform1f(uT, now / 1000);
     gl.uniform1f(uHero, 1 - Math.min(1, window.scrollY / (window.innerHeight * 0.9)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
