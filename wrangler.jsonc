@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "portfolio",
+  "compatibility_date": "2026-12-01",
+  // Static files only for now. To add server code later, set "main" to a Worker script.
+  "assets": {
+    "directory": "."
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}
